@@ -135,17 +135,11 @@ var rules string
 func allowed(ctx context.Context, p string) {
 	robotMu.Lock()
 	defer robotMu.Unlock()
-	if time.Since(robotTime) > time.Minute*10 {
+	if robotTime.IsZero() || time.Since(robotTime) > time.Minute*10 {
 		rules = string(fetch(ctx, "/robots.txt"))
 		robotTime = time.Now()
 	}
-	for _, line := range strings.Split(rules, "\n") {
-		key, val, _ := strings.Cut(strings.Split(line, "#")[0], ":")
-		val = strings.TrimSpace(val)
-		if strings.EqualFold(strings.TrimSpace(key), "disallow") && val != "" {
-			require(!strings.HasPrefix(p, val) && !strings.ContainsAny(val, "*$"), "robots 限制，停止读取")
-		}
-	}
+	require(robotsAllowed(rules, userAgent, p), "robots 限制，停止读取")
 }
 func placeInfo(ctx context.Context, p string) (loc location) {
 	if !placePath.MatchString(p) {

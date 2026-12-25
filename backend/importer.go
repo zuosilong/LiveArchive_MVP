@@ -24,6 +24,7 @@ var profile = regexp.MustCompile(`^(?:https://(?:www\.)?eventernote\.com/users/)
 var datePattern = regexp.MustCompile(`\d{4}-\d\d-\d\d`)
 
 const host = "https://www.eventernote.com"
+const userAgent = "LiveArchive/1.0 personal attendance preview"
 
 func parseList(html io.Reader) ([]Row, string) {
 	doc, e := goquery.NewDocumentFromReader(html)
@@ -58,7 +59,7 @@ func fetch(ctx context.Context, p string) []byte {
 	last = time.Now()
 	req, e := http.NewRequestWithContext(ctx, "GET", host+p, nil)
 	check(e)
-	req.Header.Set("User-Agent", "LiveArchive/1.0 personal attendance preview")
+	req.Header.Set("User-Agent", userAgent)
 	client := http.Client{Transport: safeTransport, Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	res, e := client.Do(req)
 	require(e == nil, "无法连接 Eventernote，请使用 CSV / JSON")
@@ -73,15 +74,9 @@ func (Eventernote) Fetch(ctx context.Context, user string, y int) ([]Row, string
 	require(m != nil && m[1] != "notice" && m[1] != "timeline", "请输入有效用户名或公开 HTTPS 主页")
 	base := "/users/" + m[1] + "/events"
 	p := base
-	for _, line := range strings.Split(string(fetch(ctx, "/robots.txt")), "\n") {
-		key, val, _ := strings.Cut(strings.Split(line, "#")[0], ":")
-		val = strings.TrimSpace(val)
-		if strings.EqualFold(strings.TrimSpace(key), "disallow") && val != "" {
-			require(!strings.HasPrefix(base, val) && !strings.ContainsAny(val, "*$"), "robots 限制，停止读取")
-		}
-	}
 	out := []Row{}
 	for i := 1; i <= 12; i++ {
+		allowed(ctx, p)
 		rows, next := parseList(bytes.NewReader(fetch(ctx, p)))
 		require(len(rows) > 0, "未发现公开记录或站点结构已变，请使用文件导入")
 		for _, r := range rows {
