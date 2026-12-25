@@ -162,6 +162,37 @@ func placeInfo(ctx context.Context, p string) (loc location) {
 	}
 	return
 }
+func applyEnrich(id, sourceEventID, title string, loc location, venue string, data []byte, mime, hash string) bool {
+	dayLabel := dayOf(title)
+	posterUpdated := false
+	atomic(func(t tx) {
+		e := t.one("select event_id from live_sessions where id=? and source_event_id=?", id, sourceEventID)
+		if len(data) > 0 && t.one("select poster_asset_id is null from live_events where id=?", e) == "true" {
+			key := uuid.NewString()
+			a := t.one("select coalesce((select id::text from media_assets where sha256=? limit 1),'')", hash)
+			if a == "" {
+				t.write(key, data)
+				a = t.one("insert into media_assets(storage_key,mime_type,size,sha256,original_name) values(?,?,?,?,?) returning id", key, mime, len(data), hash, sourceEventID+".jpg")
+			}
+			res := t.Exec("update live_events set poster_asset_id=?,updated_at=now() where id=? and poster_asset_id is null", a, e)
+			check(res.Error)
+			posterUpdated = res.RowsAffected > 0
+		}
+		res := t.Exec(
+			"update live_sessions set city=coalesce(nullif(city,''),?),country=coalesce(nullif(country,''),?),venue=coalesce(nullif(venue,''),?),day_label=coalesce(nullif(day_label,''),?),updated_at=now() where id=? and ((coalesce(city,'')='' and ?<>'') or (coalesce(country,'')='' and ?<>'') or (coalesce(venue,'')='' and ?<>'') or (coalesce(day_label,'')='' and ?<>''))",
+			loc.City, loc.Country, venue, dayLabel, id, loc.City, loc.Country, venue, dayLabel,
+		)
+		check(res.Error)
+		sessionUpdated := res.RowsAffected > 0
+		if posterUpdated {
+			t.exec("update boards set revision=revision+1,updated_at=now() where id in (select board_id from tier_entry_sessions where event_id=?) or year in (select year from live_sessions where event_id=?)", e, e)
+		} else if sessionUpdated {
+			t.exec("update live_events set updated_at=now() where id=?", e)
+			t.exec("update boards set revision=revision+1,updated_at=now() where id in (select board_id from tier_entry_sessions where session_id=?) or year=(select year from live_sessions where id=?)", id, id)
+		}
+	})
+	return posterUpdated
+}
 func enrich(c *gin.Context) {
 	var s struct{ SourceEventID, SourceURL, Title, City, Country, Venue, DayLabel, Poster string }
 	id := c.Param("id")
@@ -182,18 +213,6 @@ func enrich(c *gin.Context) {
 	if s.Poster == "" && poster != "" {
 		data, mime, hash = posterData(ctx, poster, s.SourceEventID)
 	}
-	atomic(func(t tx) {
-		e := t.one("select event_id from live_sessions where id=? and source_event_id=?", id, s.SourceEventID)
-		if len(data) > 0 && t.one("select poster_asset_id is null from live_events where id=?", e) == "true" {
-			key := uuid.NewString()
-			a := t.one("select coalesce((select id::text from media_assets where sha256=? limit 1),'')", hash)
-			if a == "" {
-				t.write(key, data)
-				a = t.one("insert into media_assets(storage_key,mime_type,size,sha256,original_name) values(?,?,?,?,?) returning id", key, mime, len(data), hash, s.SourceEventID+".jpg")
-			}
-			t.exec("update live_events set poster_asset_id=? where id=? and poster_asset_id is null", a, e)
-		}
-		t.exec("update live_sessions set city=coalesce(nullif(city,''),?),country=coalesce(nullif(country,''),?),venue=coalesce(nullif(venue,''),?),day_label=coalesce(nullif(day_label,''),?) where id=?", loc.City, loc.Country, venue, dayOf(s.Title), id)
-	})
-	c.JSON(200, gin.H{"city": loc.City, "poster": len(data) > 0, "venue": venue})
+	posterUpdated := applyEnrich(id, s.SourceEventID, s.Title, loc, venue, data, mime, hash)
+	c.JSON(200, gin.H{"city": loc.City, "poster": posterUpdated, "venue": venue})
 }

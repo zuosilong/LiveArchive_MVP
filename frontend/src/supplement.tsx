@@ -30,12 +30,12 @@ export async function supplement() {
     });
     try {
       await request("sessions/" + s.id + "/enrich", "{}");
+      // Each enriched session bumps the board revision, so refresh before the next edit.
+      if (useArchive.getState().year === d.board.year) await load();
     } catch {
       failed++;
     }
     done++;
-    if (done % 5 === 0 && useArchive.getState().year === d.board.year)
-      await load();
   }
   if (useArchive.getState().year === d.board.year) await load();
   progress.setState({ status: "" });
