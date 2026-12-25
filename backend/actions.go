@@ -187,13 +187,16 @@ func (t tx) apply(b string, y int, op string, a Action) map[string]any {
 			p = u.Hostname()
 			a.Asset = ""
 		} else {
-			require(a.Kind == "setlist_image" && a.Asset != "", "图片无效")
+			require(a.Kind == "setlist_image", "媒体类型无效")
+			require(id != "" || a.Asset != "", "图片无效")
 			a.URL = ""
 		}
 		if id == "" {
 			t.exec("insert into session_media(session_id,kind,asset_id,url,title,category,notes,provider,position) values(?,?,nullif(?,'')::uuid,?,?,?,?,?,999999)", a.SessionID, a.Kind, a.Asset, a.URL, a.Title, a.Category, a.Notes, p)
 		} else {
-			t.exec("update session_media set title=?,category=?,notes=?,url=?,provider=?,updated_at=now() where session_id=? and id=? and kind=?", a.Title, a.Category, a.Notes, a.URL, p, a.SessionID, id, a.Kind)
+			res := t.Exec("update session_media set title=?,category=?,notes=?,url=?,provider=?,asset_id=coalesce(nullif(?,'')::uuid,asset_id),updated_at=now() where session_id=? and id=? and kind=?", a.Title, a.Category, a.Notes, a.URL, p, a.Asset, a.SessionID, id, a.Kind)
+			check(res.Error)
+			require(res.RowsAffected == 1, "媒体记录不存在")
 		}
 	default:
 		panic(problem{404, "操作不存在"})
