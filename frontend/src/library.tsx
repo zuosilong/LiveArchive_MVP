@@ -154,10 +154,14 @@ export function Importer({ close }: Close) {
       msg(notice + " · 没有可预览的场次或超过 2000 条");
       return;
     }
+    if (
+      arr.some((obj) => !obj || typeof obj !== "object" || Array.isArray(obj))
+    )
+      throw Error("JSON 数组中的每一项必须是对象");
     const list = arr.map(
       (obj) =>
         Object.fromEntries([
-          ...Object.entries(obj).map(([k, v]) => [
+          ...Object.entries(obj as Record<string, unknown>).map(([k, v]) => [
             k.toLowerCase(),
             Array.isArray(v) ? v.join(", ") : String(v ?? ""),
           ]),
@@ -179,7 +183,7 @@ export function Importer({ close }: Close) {
     set([]);
     try {
       const text = await f.text();
-      if (f.name.endsWith(".json")) preview(JSON.parse(text), "JSON");
+      if (/\.json$/i.test(f.name)) preview(JSON.parse(text), "JSON");
       else {
         const csv = Papa.parse(text, {
           header: true,
@@ -189,7 +193,13 @@ export function Importer({ close }: Close) {
         preview(csv.data, "CSV");
       }
     } catch (e) {
-      msg(String(e));
+      msg(
+        e instanceof Error
+          ? e.name === "SyntaxError"
+            ? "JSON 格式无效：" + e.message
+            : e.message
+          : String(e),
+      );
     }
   }
   return (

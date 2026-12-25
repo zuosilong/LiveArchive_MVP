@@ -38,7 +38,13 @@ function parseSetlist(raw: string) {
   };
 }
 
-export function Setlist({ session: s }: { session: Session }) {
+export function Setlist({
+  session: s,
+  notes,
+}: {
+  session: Session;
+  notes?: string;
+}) {
   const [editing, edit] = useState(false);
   const [expanded, expand] = useState(false);
   const [feedback, notify] = useState("");
@@ -112,7 +118,7 @@ export function Setlist({ session: s }: { session: Session }) {
               if (
                 await save("notes", {
                   SessionID: s.id,
-                  notes: s.notes,
+                  notes: notes ?? s.notes,
                   setlist_text: value.trim() ? value : "",
                 })
               ) {

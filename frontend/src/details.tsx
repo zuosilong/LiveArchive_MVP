@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Setlist } from "./setlist";
 import { RateButton } from "./scores";
 import {
@@ -283,7 +283,15 @@ function SessionBody({ s }: { s: Session }) {
     [img, show] = useState(""),
     [zoom, scale] = useState(1),
     [editing, edit] = useState<Media | null | undefined>(),
-    [busy, wait] = useState(false);
+    [busy, wait] = useState(false),
+    [notes, setNotes] = useState(s.notes);
+  // 仅在用户没改过时跟随服务器内容，避免刷新数据盖掉草稿
+  const synced = useRef(s.notes);
+  useEffect(() => {
+    const prev = synced.current;
+    synced.current = s.notes;
+    setNotes((cur) => (cur === prev ? s.notes : cur));
+  }, [s.notes]);
   const v = videos.find((x) => x.id === vid) || videos[0],
     pic = images.find((x) => x.id === img) || images[0];
   const box = useRef<HTMLDivElement>(null);
@@ -338,7 +346,7 @@ function SessionBody({ s }: { s: Session }) {
           <p>{v?.notes}</p>
         </section>
         <section className="panel space-y-4">
-          {hasText ? <Setlist session={s} /> : <h2>现场歌单</h2>}
+          {hasText ? <Setlist session={s} notes={notes} /> : <h2>现场歌单</h2>}
           {pic && (
             <details open={!hasText} className="space-y-4">
               <summary hidden={!hasText} className="cursor-pointer">
@@ -428,7 +436,11 @@ function SessionBody({ s }: { s: Session }) {
         <div className={hasText ? "" : "columns"}>
           <label>
             个人感想
-            <textarea name="notes" defaultValue={s.notes} />
+            <textarea
+              name="notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
           </label>
           {!hasText && (
             <label>
