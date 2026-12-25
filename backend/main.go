@@ -10,7 +10,6 @@ import (
 	"gorm.io/gorm"
 	"io"
 	"log"
-	"net/http"
 	"net/url"
 	"os"
 	"regexp"
@@ -49,6 +48,11 @@ func initDB() {
 	if err != nil {
 		panic(err)
 	}
+	if pool, e := db.DB(); e == nil {
+		pool.SetMaxOpenConns(20)
+		pool.SetMaxIdleConns(5)
+		pool.SetConnMaxLifetime(30 * time.Minute)
+	}
 	if e := db.Exec(schema).Error; e != nil {
 		panic(e)
 	}
@@ -58,8 +62,7 @@ func initDB() {
 }
 func main() {
 	initDB()
-	s := http.Server{Addr: env("LISTEN", "127.0.0.1:8080"), Handler: router(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 2 * time.Minute, IdleTimeout: 90 * time.Second}
-	log.Fatal(s.ListenAndServe())
+	run()
 }
 
 type problem struct {

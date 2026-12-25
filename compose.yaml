@@ -15,7 +15,8 @@ services:
     restart: on-failure:5
     build: ./backend
     environment:
-      DATABASE_URL: "host=postgres user=postgres password=${POSTGRES_PASSWORD:-localarchive} dbname=archive sslmode=disable"
+      DATABASE_URL: "host=postgres user=postgres dbname=archive sslmode=disable"
+      PGPASSWORD: ${POSTGRES_PASSWORD:-localarchive}
       MEDIA_DIR: /media
       GIN_MODE: release
       LISTEN: ":8080"
