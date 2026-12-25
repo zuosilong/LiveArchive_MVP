@@ -32,11 +32,12 @@ test("观演档案完整流程（仅空测试实例）", async ({ page: p, reque
     await p.waitForTimeout(160);
   };
   const restore = async (data: Buffer) => {
-    const res = await request.post(api + "backup", { data });
+    const headers = { "Content-Type": "application/json" };
+    const res = await request.post(api + "backup", { data, headers });
     expect(res.ok(), await res.text()).toBeTruthy();
     const confirmed = await request.post(
       api + "backup?confirm=" + (await res.json()).digest,
-      { data },
+      { data, headers },
     );
     expect(confirmed.ok(), await confirmed.text()).toBeTruthy();
   };

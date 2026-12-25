@@ -20,6 +20,7 @@ services:
       GIN_MODE: release
       LISTEN: ":8080"
       IMAGE_MB: ${IMAGE_MB:-20}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
     volumes:
       - media:/media
     depends_on:

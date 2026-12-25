@@ -117,12 +117,7 @@ func router() *gin.Engine {
 			p = problem{500, "服务器处理失败"}
 		}
 		fail(c, p)
-	}), func(c *gin.Context) {
-		c.Header("X-Content-Type-Options", "nosniff")
-		if c.GetHeader("Sec-Fetch-Site") == "cross-site" {
-			fail(c, problem{403, "拒绝跨站请求"})
-		}
-	})
+	}), guard)
 	r.NoRoute(func(c *gin.Context) { fail(c, problem{404, "接口不存在"}) })
 	g := r.Group("/api/v1")
 	g.GET("/health", func(c *gin.Context) { check(db.Exec("select 1").Error); c.JSON(200, gin.H{"status": "ok"}) })

@@ -63,7 +63,14 @@ export type Data = {
 export const api = "/api/v1/";
 export const asset = (id: string) => api + "assets/" + id;
 export async function request(path: string, body?: BodyInit) {
-  const r = await fetch(api + path, body ? { method: "POST", body } : {});
+  const headers =
+    typeof body === "string" || body instanceof Blob
+      ? { "Content-Type": "application/json" }
+      : undefined;
+  const r = await fetch(
+    api + path,
+    body ? { method: "POST", headers, body } : {},
+  );
   const j = await r.json().catch(() => null);
   if (!r.ok || !j) throw Error(j?.error?.message || "请求失败 " + r.status);
   return j;

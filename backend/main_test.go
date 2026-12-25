@@ -58,7 +58,12 @@ func TestDB(t *testing.T) {
 			body = s
 		}
 		w := httptest.NewRecorder()
-		r.ServeHTTP(w, httptest.NewRequest(method, "/api/v1/"+op, bytes.NewBufferString(body)))
+		req := httptest.NewRequest(method, "/api/v1/"+op, bytes.NewBufferString(body))
+		req.Host = "127.0.0.1:8080"
+		if method == "POST" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		r.ServeHTTP(w, req)
 		if w.Code != code {
 			t.Fatalf("%s %d %s", op, w.Code, w.Body.String())
 		}

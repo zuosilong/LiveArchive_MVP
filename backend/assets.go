@@ -61,7 +61,7 @@ func assets(g *gin.RouterGroup) {
 		if db.Raw("select storage_key,mime_type from media_assets where id=?", c.Param("id")).Scan(&a).RowsAffected != 1 {
 			panic(problem{404, "图片不存在"})
 		}
-		c.Header("Content-Security-Policy", "default-src 'none'")
+		c.Header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 		c.Header("Content-Type", a.MimeType)
 		c.File(path(a.StorageKey))
 	})
