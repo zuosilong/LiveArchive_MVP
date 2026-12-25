@@ -432,7 +432,8 @@ dialog {
   font-weight: 750;
 }
 .bar b {
-  width: 53px;
+  width: 72px;
+  flex: none;
   overflow-wrap: anywhere;
 }
 .bar > div {
@@ -751,6 +752,10 @@ output:popover-open {
   padding: 12px 24px;
   border-radius: 12px;
   box-shadow: 0 10px 40px #0006;
+  pointer-events: none;
+}
+body:has(.quick) output:popover-open {
+  inset: 84px 0 auto;
 }
 @media (max-width: 820px) {
   .columns {
@@ -883,6 +888,9 @@ output:popover-open {
   .row {
     max-width: 100%;
   }
+  body:has(.quick) output:popover-open {
+    inset: 12px 0 auto;
+  }
 }
 .series {
   display: flex !important;
@@ -903,11 +911,11 @@ img.poster {
   object-fit: contain;
   background: #15151e;
 }
-.wall img.poster,
-.card img.poster {
+.wall .poster,
+.card .poster {
   aspect-ratio: 1;
 }
-.wall .tile img.poster {
+.wall .tile .poster {
   margin-bottom: 8px;
 }
 .setlist {

@@ -452,11 +452,15 @@ export function LibraryPage() {
                     {timeline
                       ? date(s)
                       : [
-                          ...new Set(group.map((x) => x.event_date.slice(5))),
-                        ].join(" / ") +
-                        " · " +
-                        [s.city, s.venue].filter(Boolean).join(" · ")}{" "}
-                    {!timeline && " · " + group.length + " 场"}
+                          [
+                            ...new Set(group.map((x) => x.event_date.slice(5))),
+                          ].join(" / "),
+                          s.city?.trim(),
+                          s.venue?.trim(),
+                          group.length + " 场",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                   </small>
                 </div>
               </Link>
