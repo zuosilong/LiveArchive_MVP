@@ -27,12 +27,18 @@ type fileInfo struct {
 
 const maxBackup = 256 << 20
 
+const referencedAssetsSQL = "select * from media_assets m where exists(select 1 from live_events where poster_asset_id=m.id) or exists(select 1 from live_sessions where original_poster=m.id) or exists(select 1 from tier_entries where custom_poster_asset_id=m.id) or exists(select 1 from session_media where asset_id=m.id)"
+
 func backup(g *gin.RouterGroup) {
 	g.GET("/backup", func(c *gin.Context) {
 		a := archive{1, map[string]json.RawMessage{}, map[string][]byte{}}
 		atomic(func(t tx) {
 			for _, table := range tables {
-				a.Data[table] = t.rows("select * from " + table)
+				q := "select * from " + table
+				if table == "media_assets" {
+					q = referencedAssetsSQL
+				}
+				a.Data[table] = t.rows(q)
 			}
 			var files []fileInfo
 			check(json.Unmarshal(a.Data["media_assets"], &files))

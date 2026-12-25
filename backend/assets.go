@@ -44,6 +44,7 @@ func assets(g *gin.RouterGroup) {
 		f, h, e := c.Request.FormFile("file")
 		require(e == nil, "图片缺失或过大")
 		defer f.Close()
+		defer acquireDecode()()
 		data, e := io.ReadAll(io.LimitReader(f, limit()+1))
 		check(e)
 		mime := h.Header.Get("Content-Type")

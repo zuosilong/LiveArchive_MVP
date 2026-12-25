@@ -123,6 +123,7 @@ func posterData(ctx context.Context, u, id string) (data []byte, mime, hash stri
 	if mime == "binary/octet-stream" || mime == "application/octet-stream" {
 		mime = http.DetectContentType(data)
 	}
+	defer acquireDecode()()
 	hash = inspect(data, mime)
 	return
 }
