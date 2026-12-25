@@ -236,15 +236,22 @@ export function Details({
   );
 }
 function Player({ url }: { url: string }) {
-  const u = new URL(url);
+  let u: URL | null = null;
+  try {
+    u = new URL(url);
+  } catch {
+    u = null;
+  }
+  if (!u || !["http:", "https:"].includes(u.protocol))
+    return <p>视频链接无效，请编辑或删除</p>;
   const h = u.hostname.replace(/^(www|m)\./, "");
   const yt =
     h === "youtu.be"
-      ? u.pathname.slice(1)
+      ? u.pathname.match(/^\/([^/]+)\/?$/)?.[1]
       : h === "youtube.com"
         ? u.pathname === "/watch"
           ? u.searchParams.get("v")
-          : u.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)$/)?.[1]
+          : u.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)\/?$/)?.[1]
         : "";
   const bv =
     h === "bilibili.com"
@@ -261,11 +268,11 @@ function Player({ url }: { url: string }) {
       {embed ? (
         <iframe title="视频播放器" allowFullScreen src={embed} />
       ) : /\.(mp4|webm)$/i.test(u.pathname) ? (
-        <video controls preload="none" src={url} />
+        <video controls preload="none" src={u.href} />
       ) : (
         <p>此来源仅支持外链播放</p>
       )}
-      <a className="original" href={url} target="_blank" rel="noreferrer">
+      <a className="original" href={u.href} target="_blank" rel="noreferrer">
         <ExternalLink />
         打开原页面
       </a>

@@ -1,6 +1,6 @@
 import { Progress } from "./supplement";
 import { Scores } from "./scores";
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -247,6 +247,40 @@ function Settings() {
     </>
   );
 }
+class ErrorBoundary extends Component<
+  { children: ReactNode; resetKey?: string },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  componentDidUpdate(prev: { resetKey?: string }) {
+    if (this.state.error && prev.resetKey !== this.props.resetKey)
+      this.setState({ error: null });
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <section className="panel space-y-4 mt-5" role="alert">
+        <h2>页面渲染出错</h2>
+        <p>{this.state.error.message || "发生未知错误"}</p>
+        <div className="row">
+          <button
+            className="primary"
+            onClick={() => {
+              this.setState({ error: null });
+              window.location.assign("/");
+            }}
+          >
+            返回首页
+          </button>
+          <button onClick={() => window.location.reload()}>刷新页面</button>
+        </div>
+      </section>
+    );
+  }
+}
 function App() {
   const { data, year, msg, busy, failed } = useArchive();
   const nav = useNavigate(),
@@ -300,15 +334,17 @@ function App() {
         ) : !data ? (
           "正在打开年度档案…"
         ) : (
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/tier" element={<Board />} />
-            <Route path="/scores" element={<Scores />} />
-            <Route path="/lives" element={<LibraryPage />} />
-            <Route path="/lives/:id" element={<DetailsPage />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="*" element={<Link to="/">返回首页</Link>} />
-          </Routes>
+          <ErrorBoundary resetKey={loc.key}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/tier" element={<Board />} />
+              <Route path="/scores" element={<Scores />} />
+              <Route path="/lives" element={<LibraryPage />} />
+              <Route path="/lives/:id" element={<DetailsPage />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="*" element={<Link to="/">返回首页</Link>} />
+            </Routes>
+          </ErrorBoundary>
         )}
       </main>
       {msg && (
@@ -325,7 +361,9 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  <BrowserRouter>
-    <App />
-  </BrowserRouter>,
+  <ErrorBoundary>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </ErrorBoundary>,
 );
