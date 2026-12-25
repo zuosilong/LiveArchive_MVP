@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   DndContext,
@@ -49,11 +49,13 @@ function Drag({
   id,
   children,
   selected,
+  canInsert = true,
   click,
   open,
 }: {
   id: string;
   selected: boolean;
+  canInsert?: boolean;
   children: ReactNode;
   click: () => void;
   open: () => void;
@@ -61,7 +63,10 @@ function Drag({
   const d = useDraggable({ id }),
     drop = useDroppable({ id: "at-" + id });
   return (
-    <div ref={drop.setNodeRef} className={drop.isOver ? "insert" : ""}>
+    <div
+      ref={drop.setNodeRef}
+      className={canInsert && drop.isOver ? "insert" : ""}
+    >
       <button
         ref={d.setNodeRef}
         {...d.attributes}
@@ -111,6 +116,12 @@ export function Board() {
   const visible = (e: Entry) => filter(live(e), q, p);
   const current = entries.find((e) => e.id === chosen);
   const active = entries.find((e) => e.id === moving);
+  useEffect(() => {
+    if (!current) {
+      if (chosen) choose("");
+      if (dialog === "details" || dialog === "merge") set("");
+    }
+  }, [current, chosen, dialog]);
   const groups = levels.map((l) => ({
     tierId: l.id,
     entryIds: entries
@@ -164,8 +175,13 @@ export function Board() {
     if (key.startsWith("at-")) {
       const next = key.slice(3);
       if (id === next) return;
+      const src = groups.find((g) => g.entryIds.includes(id))!;
       const g = groups.find((g) => g.entryIds.includes(next))!;
-      reorder(id, g.tierId, g.entryIds.indexOf(next));
+      const from = src.entryIds.indexOf(id);
+      let to = g.entryIds.indexOf(next);
+      if (src.tierId === g.tierId && from < to) to -= 1;
+      if (src.tierId === g.tierId && from === to) return;
+      reorder(id, g.tierId, to);
     } else reorder(id, key === "pool" ? "" : key);
   }
   function pick(e: Entry, open = false) {
@@ -174,6 +190,7 @@ export function Board() {
     mark([]);
     group("");
     if (open) set("details");
+    else if (dialog === "details" || dialog === "merge") set("");
   }
   function prefs(i: boolean, d: boolean, t = title) {
     mode(i);
@@ -227,7 +244,8 @@ export function Board() {
     }
   }
   const row = current && groups.find((g) => g.entryIds.includes(chosen))!,
-    idx = row?.entryIds.indexOf(chosen) ?? 0;
+    visibleIds = row?.entryIds.filter((id) => visible(byID(id))) ?? [],
+    visIdx = visibleIds.indexOf(chosen);
   return (
     <>
       <div className="row between mb-5">
@@ -292,6 +310,12 @@ export function Board() {
                     key={e.id}
                     id={e.id}
                     selected={chosen === e.id}
+                    canInsert={
+                      !moving ||
+                      groups[i].entryIds[
+                        groups[i].entryIds.indexOf(e.id) - 1
+                      ] !== moving
+                    }
                     click={() => pick(e)}
                     open={() => pick(e, true)}
                   >
@@ -328,14 +352,26 @@ export function Board() {
             ))}
           </select>
           <button
-            disabled={idx <= 0}
-            onClick={() => reorder(chosen, row.tierId, idx - 1)}
+            disabled={visIdx <= 0}
+            onClick={() =>
+              reorder(
+                chosen,
+                row.tierId,
+                row.entryIds.indexOf(visibleIds[visIdx - 1]),
+              )
+            }
           >
             前移
           </button>
           <button
-            disabled={idx === row.entryIds.length - 1}
-            onClick={() => reorder(chosen, row.tierId, idx + 1)}
+            disabled={visIdx < 0 || visIdx >= visibleIds.length - 1}
+            onClick={() =>
+              reorder(
+                chosen,
+                row.tierId,
+                row.entryIds.indexOf(visibleIds[visIdx + 1]),
+              )
+            }
           >
             后移
           </button>

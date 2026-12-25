@@ -121,7 +121,7 @@ test("观演档案完整流程（仅空测试实例）", async ({ page: p, reque
     await expect(top).toHaveCount(1);
     await drag(pool.first(), tiers.first());
     await expect(top).toHaveCount(2);
-    await drag(top.first(), top.last());
+    await drag(top.last(), top.first());
     await p.reload();
     await expect(top.first()).toContainText("Day 2");
     await expect(p.locator("dialog")).toHaveCount(0);
@@ -198,4 +198,3 @@ test("观演档案完整流程（仅空测试实例）", async ({ page: p, reque
     await restore(original);
   }
 });
-
