@@ -186,27 +186,47 @@ export function Board() {
   }
   async function download() {
     wait(true);
+    let sandbox: HTMLDivElement | null = null;
     try {
       const el = output.current!;
       await document.fonts.ready;
-      for (const img of el.querySelectorAll("img")) {
+      const imgs = Array.from(el.querySelectorAll("img"));
+      const failed = new Set<number>();
+      for (let i = 0; i < imgs.length; i++) {
         try {
-          await img.decode();
+          await imgs[i].decode();
         } catch {
-          if (!confirm("图片加载失败，是否以文字占位继续？")) return;
-          const div = document.createElement("div");
-          div.className = "poster blank";
-          div.innerText = img.alt;
-          img.replaceWith(div);
+          failed.add(i);
         }
       }
-      const w = el.offsetWidth * ratio,
-        h = el.offsetHeight * ratio;
+      if (failed.size && !confirm("图片加载失败，是否以文字占位继续？")) return;
+      let node: HTMLElement = el;
+      if (failed.size) {
+        sandbox = document.createElement("div");
+        sandbox.className = "offscreen";
+        sandbox.setAttribute("aria-hidden", "true");
+        const copy = el.cloneNode(true) as HTMLDivElement;
+        const copyImgs = copy.querySelectorAll("img");
+        for (const i of failed) {
+          const img = copyImgs[i];
+          const div = document.createElement("div");
+          div.className = "poster blank";
+          const strong = document.createElement("strong");
+          strong.textContent = img.alt;
+          div.appendChild(strong);
+          img.replaceWith(div);
+        }
+        sandbox.appendChild(copy);
+        document.body.appendChild(sandbox);
+        node = copy;
+      }
+      const w = node.offsetWidth * ratio,
+        h = node.offsetHeight * ratio;
       if (w * h > 90000000 || h > 30000)
         throw Error("画布过大，请缩小卡片或倍率，或筛选后导出");
       if (w * h > 45000000 && !confirm("画布较大，可能耗费较多内存，继续？"))
         return;
-      const blob = await toBlob(el, {
+      const blob = await toBlob(node, {
         pixelRatio: ratio,
         skipFonts: true,
         skipAutoScale: true,
@@ -223,6 +243,7 @@ export function Board() {
     } catch (e) {
       report(e);
     } finally {
+      sandbox?.remove();
       wait(false);
     }
   }

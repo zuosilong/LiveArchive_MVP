@@ -13,16 +13,33 @@ export function Modal({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef(close);
+  closeRef.current = close;
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
-    return () => el.close();
+    // 连按 Esc 时浏览器会跳过 cancel 强制关闭，需在按键阶段拦下；
+    // 焦点可能已落到 body，所以监听 document，只由最上层弹窗响应
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.isComposing || e.defaultPrevented) return;
+      if ([...document.querySelectorAll("dialog[open]")].at(-1) !== el) return;
+      e.preventDefault();
+      closeRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      el.close();
+    };
   }, []);
   return (
     <dialog
       ref={ref}
       className={wide ? "wide" : ""}
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) close();
       }}
