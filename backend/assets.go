@@ -12,10 +12,12 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
+	"mime"
 	"net/http"
 
 	"path/filepath"
 	"strconv"
+	"strings"
 )
 
 func limit() int64 {
@@ -25,10 +27,24 @@ func limit() int64 {
 	}
 	return int64(n) << 20
 }
-func inspect(data []byte, mime string) string {
-	require(int64(len(data)) <= limit() && http.DetectContentType(data) == mime, "图片大小或类型不符")
+func resolveImageMIME(data []byte, header string) string {
+	trimmed := strings.TrimSpace(header)
+	if trimmed == "" {
+		return http.DetectContentType(data)
+	}
+	mt, _, err := mime.ParseMediaType(trimmed)
+	if err != nil {
+		return trimmed
+	}
+	if mt == "application/octet-stream" || mt == "binary/octet-stream" {
+		return http.DetectContentType(data)
+	}
+	return mt
+}
+func inspect(data []byte, contentType string) string {
+	require(int64(len(data)) <= limit() && http.DetectContentType(data) == contentType, "图片大小或类型不符")
 	cfg, kind, e := image.DecodeConfig(bytes.NewReader(data))
-	require(e == nil && "image/"+kind == mime && cfg.Width > 0 && cfg.Height > 0 && int64(cfg.Width)*int64(cfg.Height) <= 40000000, "仅支持有效的 JPEG、PNG、GIF、WebP 图片，最多 4000 万像素")
+	require(e == nil && "image/"+kind == contentType && cfg.Width > 0 && cfg.Height > 0 && int64(cfg.Width)*int64(cfg.Height) <= 40000000, "仅支持有效的 JPEG、PNG、GIF、WebP 图片，最多 4000 万像素")
 	_, _, e = image.Decode(bytes.NewReader(data))
 	require(e == nil, "图片已损坏")
 	return fmt.Sprintf("%x", sha256.Sum256(data))
@@ -46,13 +62,13 @@ func assets(g *gin.RouterGroup) {
 		defer f.Close()
 		data, e := io.ReadAll(io.LimitReader(f, limit()+1))
 		check(e)
-		mime := h.Header.Get("Content-Type")
-		hash := inspect(data, mime)
+		contentType := resolveImageMIME(data, h.Header.Get("Content-Type"))
+		hash := inspect(data, contentType)
 		key := uuid.NewString()
 		var id string
 		atomic(func(t tx) {
 			t.write(key, data)
-			id = t.one("insert into media_assets(storage_key,mime_type,size,sha256,original_name) values(?,?,?,?,?) returning id", key, mime, len(data), hash, filepath.Base(h.Filename))
+			id = t.one("insert into media_assets(storage_key,mime_type,size,sha256,original_name) values(?,?,?,?,?) returning id", key, contentType, len(data), hash, filepath.Base(h.Filename))
 		})
 		c.JSON(201, gin.H{"id": id})
 	})
