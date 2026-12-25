@@ -43,25 +43,68 @@ func (t tx) apply(b string, y int, op string, a Action) map[string]any {
 			rows = []Row{a.Row}
 		}
 		require(len(rows) > 0 && len(rows) <= 2000, "请选择 1–2000 条记录")
+		// stored finds the session (and its event) with the row's source ID, or its title, date, venue and day label
+		stored := func(r Row) (string, string) {
+			where, args := "s.source_event_id=?", []any{r.Source_event_id}
+			if r.Source_event_id == "" {
+				where, args = "e.title=? and s.event_date=? and s.venue=? and s.day_label=?", []any{r.Title, r.Event_date, r.Venue, r.Day_label}
+			}
+			session, event, _ := strings.Cut(t.one("select coalesce((select s.id||','||s.event_id from live_sessions s join live_events e on e.id=s.event_id where "+where+" order by s.event_id,s.id limit 1),'')", args...), ",")
+			return session, event
+		}
 		groups := map[string]string{}
+		skip := make([]bool, len(rows))
+		if op == "import" {
+			seen, claimed := map[string]bool{}, map[string]bool{}
+			for i := range rows {
+				r := &rows[i]
+				r.validate(y)
+				key := encoded([]string{r.Group, r.EventID, r.Title, r.Event_date, r.Venue, r.Day_label, r.Source_event_id})
+				session, event := stored(*r)
+				skip[i] = seen[key] || session != ""
+				seen[key] = true
+				if session != "" {
+					claimed[session] = true
+					if r.Group != "" && (groups[r.Group] == "" || event < groups[r.Group]) {
+						groups[r.Group] = event
+					}
+				}
+			}
+			// Event titles only match one row of a group; each other row may claim one remaining session of that event.
+			// Rows assigned to an event by hand are never claimed: the user chose to add them
+			for i, r := range rows {
+				event := groups[r.Group]
+				if skip[i] || event == "" || r.EventID != "" || r.Source_event_id != "" {
+					continue
+				}
+				for _, id := range strings.Split(t.one("select coalesce(string_agg(id::text,',' order by id),'') from live_sessions where event_id=? and event_date=? and venue=? and day_label=?", event, r.Event_date, r.Venue, r.Day_label), ",") {
+					if id != "" && !claimed[id] {
+						claimed[id], skip[i] = true, true
+						break
+					}
+				}
+			}
+		}
 		n := 0
 		for i, r := range rows {
 			require(strings.TrimSpace(r.Title) != "" || r.EventID != "", "演出名称不能为空")
+			if skip[i] {
+				continue
+			}
 			r.validate(y)
-			if r.Source_event_id != "" && t.one("select count(*) from live_sessions where source_event_id=?", r.Source_event_id) != "0" {
-				if op == "import" {
+			if op == "import" || r.Source_event_id != "" {
+				if session, _ := stored(r); session != "" { // also covers rows added earlier in this import
+					require(op == "import", "来源已存在")
 					continue
 				}
-				require(false, "来源已存在")
-			}
-			if op == "import" && r.Source_event_id == "" && t.one("select count(*) from live_sessions s join live_events e on e.id=s.event_id where e.title=? and s.event_date=? and s.venue=? and s.day_label=?", r.Title, r.Event_date, r.Venue, r.Day_label) != "0" {
-				continue
 			}
 			if r.Group != "" && r.EventID == "" {
 				r.EventID = groups[r.Group]
 			}
 			if r.EventID == "" {
 				r.EventID = t.newEvent(r)
+			}
+			if r.Group != "" && groups[r.Group] == "" {
 				groups[r.Group] = r.EventID
 			}
 			out["session"] = t.add(b, y, r)
