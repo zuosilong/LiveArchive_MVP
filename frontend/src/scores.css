@@ -112,3 +112,17 @@ svg.score-radar {
     grid-column: span 2;
   }
 }
+.tier-score {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #14121af2;
+  color: #ffda80;
+  font:
+    700 12px/1.25 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

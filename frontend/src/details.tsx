@@ -133,6 +133,7 @@ export function Details({
             </b>
             {live.project}
             <RateButton
+              detail
               key={s.id}
               session={s}
               title={s.original_title || live.title}

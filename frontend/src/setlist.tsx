@@ -2,7 +2,7 @@ import { useState } from "react";
 import { save, type Session } from "./store";
 import { Modal } from "./ui";
 
-function parseSetlist(raw: string) {
+export function parseSetlist(raw: string) {
   let body = raw.replace(/\r\n?/g, "\n").trim();
   const source = body.match(/\n\n来源（([^\n]+)）\n([^\n]+(?:\n[^\n]+)*)$/);
   const links: URL[] = [];

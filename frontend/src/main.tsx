@@ -1,5 +1,6 @@
 import { Progress } from "./supplement";
 import { Scores } from "./scores";
+import { Report } from "./report";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -77,6 +78,9 @@ function Home() {
               <Layers />
               制作年度榜单
               <ArrowUpRight />
+            </Link>
+            <Link className="btn" to="/report">
+              年度报告
             </Link>
             <button onClick={() => set("import")}>
               <Upload />
@@ -270,18 +274,29 @@ function App() {
             Live<span>Archive</span>
           </Link>
           <nav>
-            {["/", "/tier", "/lives", "/scores", "/settings"].map((v, i) => (
-              <NavLink key={v} to={v}>
-                {["首页", "年度 Tier", "我的 Live", "现场评分", "设置"][i]}
-              </NavLink>
-            ))}
+            {["/", "/tier", "/lives", "/scores", "/report", "/settings"].map(
+              (v, i) => (
+                <NavLink key={v} to={v}>
+                  {
+                    [
+                      "首页",
+                      "年度 Tier",
+                      "我的 Live",
+                      "现场评分",
+                      "年度报告",
+                      "设置",
+                    ][i]
+                  }
+                </NavLink>
+              ),
+            )}
           </nav>
           <select
             aria-label="年度"
             value={year}
             disabled={busy}
             onChange={(e) => {
-              nav("/");
+              if (loc.pathname !== "/report") nav("/");
               load(+e.target.value);
             }}
           >
@@ -304,6 +319,7 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/tier" element={<Board />} />
             <Route path="/scores" element={<Scores />} />
+            <Route path="/report" element={<Report />} />
             <Route path="/lives" element={<LibraryPage />} />
             <Route path="/lives/:id" element={<DetailsPage />} />
             <Route path="/settings" element={<Settings />} />

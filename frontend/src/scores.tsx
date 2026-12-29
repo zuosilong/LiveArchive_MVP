@@ -18,25 +18,49 @@ const metrics = [
   "主观满足度",
 ];
 const weights = [15, 20, 20, 15, 10, 5, 15];
-function total(values: number[]) {
+export function total(values: number[]) {
   const sum = weights.reduce((a, w, i) => a + (values[i] ? w : 0), 0);
   return sum ? weights.reduce((a, w, i) => a + w * values[i], 0) / sum : 0;
 }
 const fmt = (v: number) => (v ? v.toFixed(2) : "—");
+export function ScoreBadge({ sessions }: { sessions: Session[] }) {
+  const scores = sessions.flatMap((s) =>
+    s.rating ? [total(s.rating.values)] : [],
+  );
+  if (!scores.length) return null;
+  const value = fmt(scores.reduce((sum, n) => sum + n, 0) / scores.length);
+  const label =
+    sessions.length > 1
+      ? "已评 " + scores.length + "/" + sessions.length + " 场均分"
+      : "综合评分";
+  return (
+    <b
+      className="tier-score"
+      title={label + " " + value}
+      aria-label={label + " " + value}
+    >
+      {sessions.length > 1 ? "均" : "★"} {value}
+    </b>
+  );
+}
 type Item = { s: Session; name: string; score: number };
 export function RateButton({
   session: s,
   title,
+  detail = false,
 }: {
   session: Session;
   title: string;
+  detail?: boolean;
 }) {
   const [open, set] = useState(false);
   return (
     <>
       <button className="rate-link" onClick={() => set(true)}>
         <Star />
-        {s.rating ? fmt(total(s.rating.values)) + " 分" : "评分"}
+        {s.rating
+          ? fmt(total(s.rating.values)) + (detail ? " 分 · 修改评分" : " 分")
+          : "评分"}
       </button>
       {open && <Editor s={s} title={title} close={() => set(false)} />}
     </>

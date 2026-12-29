@@ -35,6 +35,7 @@ import {
 } from "./store";
 import { Modal, Poster, Filters } from "./ui";
 import { Details } from "./details";
+import { ScoreBadge } from "./scores";
 const pool = { id: "", color: "#a5a6b8", label: "未排名" };
 function Drop({ tier, children }: { tier: Tier; children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: tier.id || "pool" });
@@ -89,8 +90,16 @@ export function Board() {
     [moving, move] = useState(""),
     [target, group] = useState(""),
     [merge, mark] = useState<string[]>([]);
-  const [info, mode] = useState(board.settings.info === true),
-    [day, days] = useState(board.settings.day !== false);
+  const [pending, setPending] = useState<{
+    info: boolean;
+    day: boolean;
+    scores: boolean;
+  } | null>(null);
+  const settings = pending ?? board.settings;
+  const info = settings.info === true,
+    day = settings.day !== false,
+    scores = settings.scores !== false;
+  const saving = useArchive((s) => s.busy);
   const [title, name] = useState(board.title),
     [size, resize] = useState(146),
     [bg, paint] = useState("#15151e"),
@@ -140,6 +149,7 @@ export function Board() {
             }}
           />
           {day && label && <span>{label}</span>}
+          {scores && <ScoreBadge sessions={e.ids.map(session)} />}
         </div>
         {info && <strong>{l.title}</strong>}
         {(exp ? dates : info) && <small>{s.event_date}</small>}
@@ -175,14 +185,22 @@ export function Board() {
     group("");
     if (open) set("details");
   }
-  function prefs(i: boolean, d: boolean, t = title) {
-    mode(i);
-    days(d);
-    save(
+  async function prefs(i: boolean, d: boolean, showScores = scores) {
+    if (saving) return;
+    const next = { info: i, day: d, scores: showScores };
+    setPending(next);
+    await save(
       "settings",
-      { title: t, settings: JSON.stringify({ info: i, day: d }) },
+      {
+        title,
+        settings: JSON.stringify({
+          ...board.settings,
+          ...next,
+        }),
+      },
       true,
     );
+    setPending(null);
   }
   async function download() {
     wait(true);
@@ -272,6 +290,15 @@ export function Board() {
             onChange={() => prefs(info, !day)}
           />
           场次角标
+        </label>
+        <label className="row" title="合并条目显示已评分场次的平均分">
+          <input
+            type="checkbox"
+            checked={scores}
+            disabled={saving}
+            onChange={() => prefs(info, day, !scores)}
+          />
+          综合评分
         </label>
       </div>
       <DndContext
